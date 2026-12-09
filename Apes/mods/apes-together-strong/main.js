@@ -1594,6 +1594,28 @@ export default async function (apes, mod) {
 	}
 	let fitTimer = 0;
 	if (!SIM) window.addEventListener("resize", () => { clearTimeout(fitTimer); fitTimer = setTimeout(fitScreen, 300); });
+	// The game places the HUD on its own a moment after a load (after fitScreen ran), so also: every second, if a HUD
+	// panel sticks out of the visible screen, do the reset (at most every 3 s).
+	let lastFit = 0;
+	function hudOffScreen() {
+		const r = apes.ui.canvasRect();
+		if (!r) return false;
+		for (const n of HUD_PANELS) for (const i of G.all(n)) {
+			if (!i.isVisible) continue;
+			const L = G.layerOf(i), a = G.layerToCss(L, i.x - i.width / 2, i.y - i.height / 2), b = G.layerToCss(L, i.x + i.width / 2, i.y + i.height / 2);
+			if (!a || !b) continue;
+			if (a[0] < r.left - 2 || a[1] < r.top - 2 || b[0] > r.right + 2 || b[1] > r.bottom + 2) return true;
+		}
+		return false;
+	}
+	if (!SIM) setInterval(() => {
+		try {
+			if (!inWorld() || Date.now() - lastFit < 3000 || !hudOffScreen()) return;
+			lastFit = Date.now();
+			mod.log("HUD was off-screen - resetting it (like ESC -> Reset UI)");
+			fitScreen();
+		} catch {}
+	}, 1000);
 	const TOUCH = 70;         // things this close to you: their changes (damage, progress, fuel) are yours to share
 	const edits = {
 		applying: false,
