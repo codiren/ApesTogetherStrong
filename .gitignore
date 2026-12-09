@@ -1,0 +1,12 @@
+# never commit game files or local state
+Apes/backup/
+Apes/config.json
+modding/unpacked/
+www/
+*.exe
+*.dll
+package.json
+package.original.json
+# server data (worlds + players)
+Apes/mods/*/server/worlds/
+*.7z

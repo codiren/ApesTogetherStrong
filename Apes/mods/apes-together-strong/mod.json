@@ -1,0 +1,9 @@
+{
+	"id": "apes-together-strong",
+	"name": "Apes Together Strong (multiplayer)",
+	"version": "0.2.0",
+	"gameVersion": "v0.99.2.0",
+	"author": "",
+	"description": "Multiplayer survival for DinoSystem: a server-hosted world, everyone's own character, real other players you can see and fight, shared animals and world changes.",
+	"entry": "main.js"
+}
