@@ -10,3 +10,8 @@ package.original.json
 # server data (worlds + players)
 Apes/mods/*/server/worlds/
 *.7z
+
+# private notes / local tooling
+AGENTS.md
+.claude/
+_bk/
