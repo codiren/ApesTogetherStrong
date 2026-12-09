@@ -337,16 +337,17 @@ async function diskMods() {
 
 	const dirs = [], seen = [];
 	for await (const [name, h] of modsDir.entries()) { seen.push(`${name}:${h.kind}`); if (h.kind === "directory") dirs.push([name, h]); }
-	diskDebug = `handles=${handles.map(h => `${h.name}:${h.kind}`).join("|")} mods=[${seen.join(",")}] disabled=[${disabled}]`;
+	diskDebug = `mods=[${seen.join(",")}] disabled=[${disabled}] app=${app.name} handles=${handles.slice(0, 2).map(h => `${h.name}:${h.kind}`).join("|")}`;
 	console.log("[Apes] disk:", diskDebug);
 	dirs.sort((x, y) => x[0].localeCompare(y[0]));
 
-	const mods = [];
+	const mods = []; let blocked = false;
 	for (const [folder, dir] of dirs) {
 		let m;
 		try { m = readJsonText(await fileText(dir, "mod.json")); } catch (err) {
 			if (err.name !== "NotFoundError") console.warn(`[Apes] skipping mods\\${folder}: mod.json is not valid JSON`);
 			diskDebug += ` skip ${folder}: ${err.name} ${err.message}`;
+			if (err.name === "SecurityError") blocked = true;
 			continue;
 		}
 		const missing = REQUIRED.filter(k => !m[k]);
@@ -364,6 +365,9 @@ async function diskMods() {
 			fileUrl: async path => URL.createObjectURL(await fileBlob(dir, path)),
 		});
 	}
+	// WebView2 refuses to read files under C:\Program Files (x86) (a protected folder - e.g. a Steam install in the default library):
+	// use the mods the launcher baked into assets.dat instead (the launcher refreshes that copy whenever a mod changes).
+	if (blocked) return { blocked: true };
 	return { gameVersion: await gameVersionOnDisk(app), mods };
 }
 async function gameVersionOnDisk(app) {
@@ -399,7 +403,8 @@ runOnStartup(async runtime => {
 	if (readDisk) {
 		try {
 			const disk = await diskMods();
-			if (disk) { found = disk.mods; source = "disk"; if (disk.gameVersion) Apes.gameVersion = disk.gameVersion; }
+			if (disk && disk.blocked) { source = "launcher copy"; console.log("[Apes] this game folder is protected by Windows (e.g. Program Files) - using the mods the launcher built in"); }
+			else if (disk) { found = disk.mods; source = "disk"; if (disk.gameVersion) Apes.gameVersion = disk.gameVersion; }
 			else diskError = "the game didn't share its folder";
 		} catch (err) { diskError = err.message || String(err); }
 		if (diskError) console.error(`[Apes] couldn't read Apes\\mods from disk (${diskError}) - using the mods from the last launcher build`);
@@ -432,9 +437,9 @@ runOnStartup(async runtime => {
 			console.error(`[Apes] ${m.name} failed to load:`, err);
 		}
 	}
-	if (readDisk && !found.length && !diskError) {
+	if (source === "disk" && !found.length) {
 		const line = document.createElement("div");
-		line.textContent = `No mods found on disk (${diskDebug})`;
+		line.textContent = "No mods found in Apes\\mods";
 		line.style.color = "#ff7a7a";
 		menuBox.append(line);
 	}

@@ -10,6 +10,11 @@ INSTALL
   After that you can start DinoSystem any way you like (Steam, DinoSystem.exe, the
   launcher): the game reads Apes\mods\ every time it starts. Add, edit or remove mods,
   or toggle them in the launcher, then just restart the game - no rebuild needed.
+  Exception: if the game is installed under C:\Program Files (x86) (the default Steam
+  library), Windows doesn't let the game read Apes\mods, so it uses a copy the launcher
+  builds in. After changing mods there, run the launcher and press P again.
+  P also sets DinoSystem's package.json to a normal resizable window and lets multiplayer
+  reach other PCs (--allow-running-insecure-content); R puts the original back.
 
 AFTER A GAME UPDATE
   The update replaces the game files, which removes the Apes loader. Run the launcher and

@@ -6,7 +6,8 @@
   www\assets.dat, then rebuilds assets.dat from that backup + the in-game loader.
   The loader reads Apes\mods\ and Apes\config.json from disk every time the game starts, so
   adding, editing or toggling mods needs no rebuild - only a game update or a loader update does.
-  (A snapshot of the enabled mods is baked in too, used only if the disk can't be read.)
+  (A snapshot of the enabled mods is baked in too, used if the disk can't be read - e.g. a game installed under
+  Program Files, the default Steam library. Play rebuilds when that snapshot is out of date.)
   No game files are shipped with Apes or with mods.
 
   Usage (normally via "Apes Mod Launcher.bat"):
@@ -28,6 +29,7 @@ $PackageJson = Join-Path $GameDir 'package.json'
 $BackupDir   = Join-Path $ApesDir 'backup'
 $Backup      = Join-Path $BackupDir 'assets.dat'
 $BackupInfo  = Join-Path $BackupDir 'backup.json'
+$PackageBackup = Join-Path $BackupDir 'package.json'
 $ModsDir     = Join-Path $ApesDir 'mods'
 $ConfigFile  = Join-Path $ApesDir 'config.json'
 $LoaderFile  = Join-Path $ApesDir 'loader\apes-loader.js'
@@ -247,10 +249,46 @@ function Get-BuildReason {
         $info = Get-Content $BackupInfo -Raw -Encoding UTF8 | ConvertFrom-Json
         if ($info.gameVersion -ne (Get-GameVersion)) { return 'the game version changed' }
     }
+    # The game can't read Apes\mods when it's installed in a protected folder (Program Files - e.g. the default
+    # Steam library), so it uses the copy baked into assets.dat: keep that copy in sync with the enabled mods.
+    $expected = @{}
+    foreach ($mod in Get-Mods | Where-Object Enabled) {
+        foreach ($f in Get-ChildItem $mod.Dir -Recurse -File) {
+            $expected["apes/mods/$($mod.Info.id)/$($f.FullName.Substring($mod.Dir.Length + 1).Replace('\', '/'))"] = $f.FullName
+        }
+    }
+    $baked = @($names | Where-Object { $_ -like 'apes/mods/*' })
+    if ($baked.Count -ne $expected.Count) { return 'the mods changed' }
+    foreach ($name in $baked) {
+        if (-not $expected.ContainsKey($name)) { return 'the mods changed' }
+        $installed = Read-BundleFile $bundle $name
+        $current = [System.IO.File]::ReadAllBytes($expected[$name])
+        if ($installed.Length -ne $current.Length -or [Convert]::ToBase64String($installed) -ne [Convert]::ToBase64String($current)) { return 'the mods changed' }
+    }
     $null
 }
 
+# package.json settings the exe reads at startup (Steam's copy is borderless 720x460 and blocks LAN):
+# a normal resizable window with a title bar, and --allow-running-insecure-content so multiplayer can reach ws:// on
+# other PCs. The game can't change this file itself under Program Files, so the launcher does it on every Play.
+$LanFlag = '--allow-running-insecure-content'
+function Update-PackageJson {
+    $text = [System.IO.File]::ReadAllText($PackageJson, $Utf8)
+    $new = $text
+    $new = [regex]::Replace($new, '("caption"\s*:\s*)false', '${1}true')
+    $new = [regex]::Replace($new, '("resizable"\s*:\s*)false', '${1}true')
+    $new = [regex]::Replace($new, '("width"\s*:\s*)720(\s*,\s*"height"\s*:\s*)460\b', '${1}1080${2}690')
+    if ($new -notmatch [regex]::Escape($LanFlag)) { $new = [regex]::Replace($new, '("chromium-args"\s*:\s*")([^"]*)"', "`${1}`${2} $LanFlag`"") }
+    if ($new -eq $text) { return }
+    Assert-GameClosed
+    New-Item -ItemType Directory -Force $BackupDir | Out-Null
+    [System.IO.File]::WriteAllText($PackageBackup, $text, $Utf8)  # unpatched = Steam's current copy (also after a game update)
+    [System.IO.File]::WriteAllText($PackageJson, $new, $Utf8)
+    Write-Host 'Set the game to a resizable window and allowed multiplayer to reach other PCs (package.json).' -ForegroundColor Green
+}
+
 function Invoke-PlayBuild {
+    Update-PackageJson
     $reason = Get-BuildReason
     if ($reason) { Write-Host "Installing loader: $reason." -ForegroundColor Yellow; Invoke-Build }
     else { Write-Host 'Loader is up to date - mods are read from Apes\mods when the game starts.' -ForegroundColor Green }
@@ -261,6 +299,7 @@ function Invoke-Restore {
     if (-not (Test-Patched)) { Write-Host 'The game is already unmodded.' -ForegroundColor Green; return }
     if (-not (Test-Path $Backup)) { throw 'No Apes backup found - reinstall the game (or verify files) to restore it.' }
     Copy-Item $Backup $Assets -Force
+    if (Test-Path $PackageBackup) { Copy-Item $PackageBackup $PackageJson -Force; Remove-Item $PackageBackup }
     Write-Host 'Original game restored (mods removed).' -ForegroundColor Green
 }
 
@@ -276,7 +315,7 @@ function Show-Menu {
         Write-Host "  Apes Mod Launcher v$ApesVersion" -ForegroundColor Yellow
         $reason = Get-BuildReason
         Write-Host "  DinoSystem $gameVersion  -  $(if (-not $reason) { 'loader installed' } else { "loader needs installing: $reason (press P)" })"
-        Write-Host '  Mods are read from Apes\mods every time the game starts - no rebuild needed after changing them.' -ForegroundColor DarkGray
+        Write-Host '  Mods are read from Apes\mods every time the game starts (under Program Files: press P after changing them).' -ForegroundColor DarkGray
         Write-Host ''
         if (-not $mods.Count) { Write-Host '  No mods installed. Put mod folders in Apes\mods\' -ForegroundColor DarkGray }
         for ($i = 0; $i -lt $mods.Count; $i++) {
@@ -313,7 +352,7 @@ function Show-Menu {
 try {
     if (-not (Test-Path $Assets) -or -not (Test-Path $GameExe)) { throw "Apes folder must be inside the DinoSystem folder (next to DinoSystem.exe). Looked in: $GameDir" }
     if ($Restore) { Invoke-Restore }
-    elseif ($Build) { Invoke-Build }
+    elseif ($Build) { Update-PackageJson; Invoke-Build }
     elseif ($Play) { Invoke-PlayBuild; Start-Game }
     else { Show-Menu }
 } catch {

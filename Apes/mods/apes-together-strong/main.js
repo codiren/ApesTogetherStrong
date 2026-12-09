@@ -76,7 +76,7 @@ async function ensureLanFlag(apes, mod) {
 	}
 }
 const lanError = msg => /insecure|mixed content/i.test(msg)
-	? `This game can't reach other PCs yet: add ${LAN_FLAG} to "chromium-args" in DinoSystem's package.json (the mod tries to do it itself), then restart the game.`
+	? `This game can't reach other PCs yet: close it, run "Apes Mod Launcher.bat" and press P (it adds ${LAN_FLAG} to DinoSystem's package.json).`
 	: msg;
 
 /** "host", "host:port" or "ws://host:port" -> { host, port, key } */
