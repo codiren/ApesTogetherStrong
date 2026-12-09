@@ -1594,10 +1594,16 @@ export default async function (apes, mod) {
 		lastFit = Date.now();
 		const call = f => { try { self.c3_callFunction(f, []); } catch (err) { mod.warn(`${f} failed`, err); } };
 		call("AggLayerScale");
-		for (const t of G.all("TagPosiPannelli")) for (const k in PANEL_PLACES) try { G.set(t, k, PANEL_PLACES[k]); } catch {}
-		for (const n of HUD_PANELS) for (const i of G.all(n)) try { i.destroy(); } catch {}
+		// like the button: the panels *and* TagPosiPannelli destroyed, a fresh TagPosiPannelli created on "UI Condivisa"
+		// at 0,0 (only resetting its values didn't stick - the game writes the panels' current places back into it
+		// before they're actually gone, so they were rebuilt in the same wrong place)
+		for (const n of [...HUD_PANELS, "TagPosiPannelli"]) for (const i of G.all(n)) try { i.destroy(); } catch {}
+		const tag = G.create("TagPosiPannelli", "UI Condivisa", 0, 0);
+		if (tag) for (const k in PANEL_PLACES) try { G.set(tag, k, PANEL_PLACES[k]); } catch {}
+		else mod.warn("HUD reset: couldn't create TagPosiPannelli");
 		setTimeout(() => {
 			if (apes.layoutName !== GAME_LAYOUT) return;
+			for (const t of G.all("TagPosiPannelli")) for (const k in PANEL_PLACES) try { G.set(t, k, PANEL_PLACES[k]); } catch {}
 			const m = G.getGlobal("MODE");
 			if (m === 1) { call("crea_GodUI"); call("crea_GodTools"); }
 			else if (m === 2) call("crea_SurvUI");
