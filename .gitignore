@@ -15,3 +15,5 @@ Apes/mods/*/server/worlds/
 AGENTS.md
 .claude/
 _bk/
+# Node.js shipped with the multiplayer server
+!Apes/mods/*/server/node/node.exe

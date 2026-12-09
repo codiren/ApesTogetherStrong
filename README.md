@@ -37,7 +37,7 @@ Details: [`Apes/README.txt`](Apes/README.txt) (launcher, making mods) and
 [`Apes/mods/apes-together-strong/README.md`](Apes/mods/apes-together-strong/README.md) (multiplayer, hosting a server).
 
 ## Hosting a server
-Needs Node.js. Run `Start Server.bat` in `Apes/mods/apes-together-strong/` (or press **Host** in the in-game Multiplayer panel).
+Node.js is included (no install needed). Run `Start Server.bat` in `Apes/mods/apes-together-strong/` (or press **Host** in the in-game Multiplayer panel).
 Linux: `start-server.sh`. Options are listed in the mod's README.
 
 ## Layout

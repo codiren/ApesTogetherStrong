@@ -12,7 +12,7 @@
 //     the world. Players reload its world every few minutes so plants, weather, time etc. never drift apart.
 //   - Other players are real bodies in your world (the game's own body-part sprites), animated exactly like theirs.
 //     Hit them with your attack (E) or projectiles - damage goes to their health.
-// Servers: Apes/mods/apes-together-strong/Start Server.bat (needs Node.js).
+// Servers: Apes/mods/apes-together-strong/Start Server.bat (runs the bundled server/node/node.exe).
 
 const PROTOCOL = 3;          // must match server.js VERSION
 const SIM = (() => { const q = new URLSearchParams(location.search); return q.has("ats-sim") ? { port: +q.get("ats-sim"), token: q.get("token") } : null; })();
@@ -2303,7 +2303,7 @@ export default async function (apes, mod) {
 			await ping(localAddr);
 			if (infos.get(localAddr)?.ok) { hosting = false; setStatus("Server started - others can join with this PC's IP address.", "ats-ok"); return connect(localAddr); }
 		}
-		if (hosting) setStatus("The server window opened but the server never answered - check that window (is Node.js installed?).", "ats-bad");
+		if (hosting) setStatus("The server window opened but the server never answered - check that window for errors.", "ats-bad");
 		hosting = false; render();
 	}
 

@@ -2,7 +2,7 @@
 
 ## Hosting
 Press **Host** in the game's Multiplayer panel (tick **World simulator** to have the server run the world itself), or run
-`Start Server.bat` / `Start Server (no sim).bat` yourself (needs Node.js). Players open Multiplayer in the main menu,
+`Start Server.bat` / `Start Server (no sim).bat` yourself (Node.js is included in `server/node/`). Players open Multiplayer in the main menu,
 add `<your-ip>:7777`, connect, press **Play**.
 
 Options: `--port 7777 --name "My Server" --max 16 --world world --pvp on|off --autosave 60 --resync 5`
