@@ -1577,42 +1577,56 @@ export default async function (apes, mod) {
 	// runs in, and the panels' places end up in a save (the panels themselves + TagPosiPannelli, which remembers where
 	// each panel was dragged). A world from the server carries the simulator's hidden window's values - a Windows
 	// host's simulator window is a different shape, so players got a HUD half off-screen (bars at x = -19).
-	// After loading the world, and whenever this window is resized: the layer scales for *this* window, then what the
-	// ESC menu's "Reset UI" button does (event 930085361229257): the remembered panel places (TagPosiPannelli) back to
-	// their defaults and the HUD panels destroyed - the game recreates them at their default places for this window.
-	// (Destroying TagPosiPannelli too, like the button, left it missing here and the panels came back at -45,-33.)
+	// After loading the world, on window resize, and whenever the HUD is off-screen or missing: the layer scales for *this*
+	// window, then exactly what the ESC menu's "Reset UI" button does (event 930085361229257): the remembered panel
+	// places (TagPosiPannelli) back to their defaults, the HUD panels destroyed, and - one frame later - the game's own
+	// crea_SurvUI (MODE 2, survival) or crea_GodUI + crea_GodTools (MODE 1, God mode) to build them again for this window.
+	// (Without that last step the panels were just gone.)
 	const HUD_PANELS = ["PanelSURVIVAL", "PanelBARRE", "PanelGOD1", "PanelGOD2"];
 	// TagPosiPannelli's values as placed in 2LayGame (data.json, UID 258) = what "Reset UI" leaves
 	const PANEL_PLACES = { MessageX: 360, MessageY: 100, PAnimalX: 172, PAnimalY: 277, BarreGodX: 0, BarreGodY: 0, TestiGod1X: 0,
 		TestiGod1Y: 0, TestiGod2X: 0, TestiGod2Y: 0, SurvGeneralX: 0, SurvGeneralY: 0, SurvCraftX: 360, SurvCraftY: 102 };
+	let lastFit = 0;
 	function fitScreen() {
 		if (SIM || apes.layoutName !== GAME_LAYOUT || !G.ready) return;
-		try { self.c3_callFunction("AggLayerScale", []); } catch (err) { mod.warn("AggLayerScale failed", err); }
+		const mode = G.getGlobal("MODE");
+		if (mode !== 1 && mode !== 2) return; // menus / creator: no HUD to rebuild
+		lastFit = Date.now();
+		const call = f => { try { self.c3_callFunction(f, []); } catch (err) { mod.warn(`${f} failed`, err); } };
+		call("AggLayerScale");
 		for (const t of G.all("TagPosiPannelli")) for (const k in PANEL_PLACES) try { G.set(t, k, PANEL_PLACES[k]); } catch {}
 		for (const n of HUD_PANELS) for (const i of G.all(n)) try { i.destroy(); } catch {}
-		try { self.c3_callFunction("AllineaUI", []); } catch (err) { mod.warn("AllineaUI failed", err); }
+		setTimeout(() => {
+			if (apes.layoutName !== GAME_LAYOUT) return;
+			const m = G.getGlobal("MODE");
+			if (m === 1) { call("crea_GodUI"); call("crea_GodTools"); }
+			else if (m === 2) call("crea_SurvUI");
+		}, 100);
 	}
 	let fitTimer = 0;
 	if (!SIM) window.addEventListener("resize", () => { clearTimeout(fitTimer); fitTimer = setTimeout(fitScreen, 300); });
-	// The game places the HUD on its own a moment after a load (after fitScreen ran), so also: every second, if a HUD
-	// panel sticks out of the visible screen, do the reset (at most every 3 s).
-	let lastFit = 0;
-	function hudOffScreen() {
+	// The game places the HUD on its own a moment after a load (after the reset above), so every second: if the HUD
+	// panel is missing or sticks out of the visible screen, reset it (at most every 3 s).
+	function hudBroken() {
+		const mode = G.getGlobal("MODE"), main = mode === 2 ? "PanelSURVIVAL" : mode === 1 ? "PanelGOD1" : null;
+		if (!main) return false;
+		if (!G.all(main).length) return "missing";
 		const r = apes.ui.canvasRect();
 		if (!r) return false;
 		for (const n of HUD_PANELS) for (const i of G.all(n)) {
 			if (!i.isVisible) continue;
 			const L = G.layerOf(i), a = G.layerToCss(L, i.x - i.width / 2, i.y - i.height / 2), b = G.layerToCss(L, i.x + i.width / 2, i.y + i.height / 2);
 			if (!a || !b) continue;
-			if (a[0] < r.left - 2 || a[1] < r.top - 2 || b[0] > r.right + 2 || b[1] > r.bottom + 2) return true;
+			if (a[0] < r.left - 2 || a[1] < r.top - 2 || b[0] > r.right + 2 || b[1] > r.bottom + 2) return "off-screen";
 		}
 		return false;
 	}
 	if (!SIM) setInterval(() => {
 		try {
-			if (!inWorld() || Date.now() - lastFit < 3000 || !hudOffScreen()) return;
-			lastFit = Date.now();
-			mod.log("HUD was off-screen - resetting it (like ESC -> Reset UI)");
+			if (!inWorld() || Date.now() - lastFit < 3000 || G.layer("NewPlayerMenu")?.isVisible) return;
+			const why = hudBroken();
+			if (!why) return;
+			mod.log(`HUD was ${why} - resetting it (like ESC -> Reset UI)`);
 			fitScreen();
 		} catch {}
 	}, 1000);
