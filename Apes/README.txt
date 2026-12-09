@@ -2,6 +2,8 @@ APES MOD LAUNCHER for DinoSystem
 ================================
 
 INSTALL
+  Easiest: double-click install.bat in the downloaded folder (finds the game, copies this
+  in and patches it), then start DinoSystem from Steam. Or by hand:
   1. Put "Apes Mod Launcher.bat" and the "Apes" folder in your DinoSystem folder
      (the one with DinoSystem.exe in it). In Steam: right-click DinoSystem -> Manage ->
      Browse local files opens it. Nothing else from the download is needed.
