@@ -10,7 +10,14 @@ Made for DinoSystem **v0.99.2.0**.
 ## Install (Windows)
 1. On this page click the green **Code** button -> **Download ZIP**, and extract it (right-click the ZIP -> **Extract All**).
 2. In the extracted folder, double-click **`install.bat`**.
-3. Start DinoSystem from Steam -> main menu -> **Multiplayer** -> **Connect**.
+3. Start DinoSystem from Steam. **Check the bottom-left corner of the main menu**: it should show
+   ```
+   Apes Together Strong (multiplayer) v0.2.0 - made for v0.99.2.0
+   Apes Mod Launcher v0.2.0 - 1 mod(s) loaded
+   ```
+   and the menu has a **Multiplayer** button. If those lines are missing, the game isn't patched: close it and run
+   `install.bat` again. (A yellow line means the mod was made for a different game version; red means it failed to load.)
+4. Click **Multiplayer** -> **Connect**.
 
 That's it. `install.bat` finds DinoSystem in your Steam libraries (if it can't, it asks you to pick `DinoSystem.exe`),
 copies the mod into the game folder and patches the game. Close the game before running it.
