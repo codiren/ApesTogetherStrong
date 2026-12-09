@@ -1573,13 +1573,24 @@ export default async function (apes, mod) {
 		finally { edits.applying = false; }
 		return n;
 	}
-	// HUD size/placement: the game sets every layer's scale (AggLayerScale) and lines up the HUD (AllineaUI) for the
-	// window it runs in, and both end up in a save. A world from the server carries the simulator's hidden window's
-	// values - a Windows host's simulator window is a different shape, so players got a HUD half off-screen. After
-	// loading the world, and whenever this window is resized, the game's own two functions are run for *this* window.
+	// HUD size/placement: the game sets every layer's scale (AggLayerScale) and places the HUD panels for the window it
+	// runs in, and the panels' places end up in a save (the panels themselves + TagPosiPannelli, which remembers where
+	// each panel was dragged). A world from the server carries the simulator's hidden window's values - a Windows
+	// host's simulator window is a different shape, so players got a HUD half off-screen (bars at x = -19).
+	// After loading the world, and whenever this window is resized: the layer scales for *this* window, then what the
+	// ESC menu's "Reset UI" button does (event 930085361229257): the remembered panel places (TagPosiPannelli) back to
+	// their defaults and the HUD panels destroyed - the game recreates them at their default places for this window.
+	// (Destroying TagPosiPannelli too, like the button, left it missing here and the panels came back at -45,-33.)
+	const HUD_PANELS = ["PanelSURVIVAL", "PanelBARRE", "PanelGOD1", "PanelGOD2"];
+	// TagPosiPannelli's values as placed in 2LayGame (data.json, UID 258) = what "Reset UI" leaves
+	const PANEL_PLACES = { MessageX: 360, MessageY: 100, PAnimalX: 172, PAnimalY: 277, BarreGodX: 0, BarreGodY: 0, TestiGod1X: 0,
+		TestiGod1Y: 0, TestiGod2X: 0, TestiGod2Y: 0, SurvGeneralX: 0, SurvGeneralY: 0, SurvCraftX: 360, SurvCraftY: 102 };
 	function fitScreen() {
 		if (SIM || apes.layoutName !== GAME_LAYOUT || !G.ready) return;
-		for (const f of ["AggLayerScale", "AllineaUI"]) try { self.c3_callFunction(f, []); } catch (err) { mod.warn(`${f} failed`, err); }
+		try { self.c3_callFunction("AggLayerScale", []); } catch (err) { mod.warn("AggLayerScale failed", err); }
+		for (const t of G.all("TagPosiPannelli")) for (const k in PANEL_PLACES) try { G.set(t, k, PANEL_PLACES[k]); } catch {}
+		for (const n of HUD_PANELS) for (const i of G.all(n)) try { i.destroy(); } catch {}
+		try { self.c3_callFunction("AllineaUI", []); } catch (err) { mod.warn("AllineaUI failed", err); }
 	}
 	let fitTimer = 0;
 	if (!SIM) window.addEventListener("resize", () => { clearTimeout(fitTimer); fitTimer = setTimeout(fitScreen, 300); });
