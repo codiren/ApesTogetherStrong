@@ -117,10 +117,13 @@ function gameServer() {
  * Start (and keep running) the simulator. Returns { stop() } or null if it can't run here.
  * opts: { wsPort, token, log, browser?, debugPort? (Chrome DevTools port, for working on the mod) }
  */
-// The game needs WebGL: d3d11 exists only on Windows - elsewhere it leaves headless Chrome with no WebGL and the game
-// never starts (the server then sits at "server world starting..." with no world host). macOS: Metal; Linux: Chrome's default.
-const ANGLE = process.platform === 'win32' ? ['--use-angle=d3d11'] : process.platform === 'darwin' ? ['--use-angle=metal']
-  : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader']; // Linux servers have no GPU: software WebGL
+// The game needs WebGL. The simulator draws in software (SwiftShader, on the CPU) everywhere: Linux servers have no GPU,
+// and on a gaming PC the player's own game takes the GPU - a hidden simulator on the same integrated GPU (e.g. a laptop's
+// Intel Iris Xe) got starved to 2-8 fps while the host played at 140+, though its CPU was 98% idle. Its window is tiny,
+// so software drawing is cheap. ATS_SIM_GPU=1 uses the GPU instead (d3d11 on Windows, Metal on macOS).
+const ANGLE = process.env.ATS_SIM_GPU === '1' && process.platform === 'win32' ? ['--use-angle=d3d11']
+  : process.env.ATS_SIM_GPU === '1' && process.platform === 'darwin' ? ['--use-angle=metal']
+  : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'];
 
 function startSim({ wsPort, token, log, browser, debugPort, onExit }) {
   const exe = browser || BROWSERS.find(f => fs.existsSync(f));
@@ -131,7 +134,14 @@ function startSim({ wsPort, token, log, browser, debugPort, onExit }) {
   let proc = null, stopped = false, restarts = 0;
   // A fresh browser profile per server run (a leftover browser from a crashed run can't take this one over);
   // old ones are cleaned up when they're no longer in use.
-  for (const d of fs.readdirSync(os.tmpdir()).filter(n => n.startsWith('ats-sim-'))) try { fs.rmSync(path.join(os.tmpdir(), d), { recursive: true, force: true }); } catch {}
+  // Only profiles of servers that aren't running any more: deleting a running server's profile (another server on this
+  // PC - a second world, a test) broke its simulator, which then never connected ("Asking the server for the world...").
+  const alive = pid => { try { process.kill(pid, 0); return true; } catch (err) { return err.code === 'EPERM'; } };
+  for (const d of fs.readdirSync(os.tmpdir()).filter(n => n.startsWith('ats-sim-'))) {
+    const pid = +d.split('-').pop();
+    if (pid && pid !== process.pid && alive(pid)) continue;
+    try { fs.rmSync(path.join(os.tmpdir(), d), { recursive: true, force: true }); } catch {}
+  }
   const profile = path.join(os.tmpdir(), `ats-sim-${wsPort}-${process.pid}`);
   http_.listen(0, '127.0.0.1', () => {
     const url = `http://localhost:${http_.address().port}/?ats-sim=${wsPort}&token=${token}`;

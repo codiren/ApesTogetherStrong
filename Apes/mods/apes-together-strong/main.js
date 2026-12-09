@@ -475,6 +475,7 @@ export default async function (apes, mod) {
 		const junk = clearViewTrunks();
 		if (junk) mod.log(`removed ${junk} stray trunk(s) sitting on living trees`);
 		if (!SIM) restoreCanopies();
+		fitScreen();
 		mp.lastResync = Date.now();
 		if (SIM) return simStarted();
 		if (isNew) return openCreator();
@@ -1572,6 +1573,16 @@ export default async function (apes, mod) {
 		finally { edits.applying = false; }
 		return n;
 	}
+	// HUD size/placement: the game sets every layer's scale (AggLayerScale) and lines up the HUD (AllineaUI) for the
+	// window it runs in, and both end up in a save. A world from the server carries the simulator's hidden window's
+	// values - a Windows host's simulator window is a different shape, so players got a HUD half off-screen. After
+	// loading the world, and whenever this window is resized, the game's own two functions are run for *this* window.
+	function fitScreen() {
+		if (SIM || apes.layoutName !== GAME_LAYOUT || !G.ready) return;
+		for (const f of ["AggLayerScale", "AllineaUI"]) try { self.c3_callFunction(f, []); } catch (err) { mod.warn(`${f} failed`, err); }
+	}
+	let fitTimer = 0;
+	if (!SIM) window.addEventListener("resize", () => { clearTimeout(fitTimer); fitTimer = setTimeout(fitScreen, 300); });
 	const TOUCH = 70;         // things this close to you: their changes (damage, progress, fuel) are yours to share
 	const edits = {
 		applying: false,
@@ -1616,16 +1627,23 @@ export default async function (apes, mod) {
 		}
 		return u;
 	}
-	/** Trees around me that think they have their crown but don't (older versions shared HasCAP): let the game spawn it. */
+	/** Trees around me that think they have their crown (HasCAP) but are missing it - or its trunk: let the game spawn them.
+	 * The game gives every tree with HasCAP a crown *and* a Tronco on it (its visible trunk, DinamiCAP -> CreaTronco).
+	 * Older versions shared HasCAP; and a freshly created world reloaded from the simulator kept the creator's crowns +
+	 * flags while the trunks on living trees were cleared (clearViewTrunks) - the creator saw trees without trunks. */
 	const TREES = ["TreeBIG", "TreeSMALL", "TreeOLD"];
 	function fixCrowns() {
 		if (SIM || !inWorld()) return 0;
-		const pl = G.player, R = 1400, crowns = new Set();
-		for (const n of ["TreeTOP", "TreeCAP", "OldCAP"]) for (const c of G.all(n)) if (Math.abs(c.x - pl.x) < R + 50 && Math.abs(c.y - pl.y) < R + 50) crowns.add(Math.round(c.x) + "," + Math.round(c.y));
+		const pl = G.player, R = 1400, crowns = new Map(), trunks = new Set();
+		const near = i => Math.abs(i.x - pl.x) < R + 50 && Math.abs(i.y - pl.y) < R + 50, at = i => Math.round(i.x) + "," + Math.round(i.y);
+		for (const n of ["TreeTOP", "TreeCAP", "OldCAP"]) for (const c of G.all(n)) if (near(c)) { const k = at(c); if (!crowns.has(k)) crowns.set(k, []); crowns.get(k).push(c); }
+		for (const c of G.all("Tronco")) if (near(c)) trunks.add(at(c));
 		let fixed = 0;
 		for (const n of TREES) for (const t of G.all(n)) {
 			if (Math.abs(t.x - pl.x) > R || Math.abs(t.y - pl.y) > R || !G.get(t, "HasCAP")) continue;
-			if (crowns.has(Math.round(t.x) + "," + Math.round(t.y))) continue;
+			if (crowns.has(at(t)) && trunks.has(at(t))) continue;
+			// crown without its trunk: the game respawns both, so the old crown goes (no doubled crown)
+			for (const c of crowns.get(at(t)) || []) try { c.destroy(); } catch {}
 			G.set(t, "HasCAP", 0); fixed++;
 		}
 		return fixed;
@@ -2437,6 +2455,6 @@ export default async function (apes, mod) {
 	}
 
 	// For other code / debugging: Apes.multiplayer
-	globalThis.Apes.multiplayer = { net, mp, remotes, animals, G, W, connect, disconnect, open, close, play, snapshot, currentPackage, mirror, sound, area, edits, prepWorld,
+	globalThis.Apes.multiplayer = { net, mp, remotes, animals, G, W, connect, disconnect, open, close, play, snapshot, currentPackage, mirror, sound, area, edits, prepWorld, restoreCanopies, fitScreen,
 		get mpWorld() { return mpWorld; }, set mpWorld(v) { mpWorld = !!v; } }; // mpWorld: single-player save slots redirected (tests)
 }
